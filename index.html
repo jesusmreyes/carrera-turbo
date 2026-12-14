@@ -1,221 +1,28 @@
 <!DOCTYPE html>
-<!-- Juego: Carrera Turbo | Creado por: Jesus Reye | Diciembre 2026 -->
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Carrera Turbo</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: #1a1a1a;
-      color: white;
-      font-family: sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      height: 100vh;
-      overflow: hidden;
-      touch-action: none;
-    }
-    #hud {
-      width: 320px;
-      display: flex;
-      justify-content: space-between;
-      padding: 10px 5px;
-      font-size: 18px;
-      font-weight: bold;
-    }
-    canvas {
-      background: #333;
-      border-left: 6px solid #fff;
-      border-right: 6px solid #fff;
-      display: block;
-    }
-    #controles {
-      display: flex;
-      width: 320px;
-      gap: 10px;
-      margin-top: 12px;
-    }
-    button {
-      flex: 1;
-      padding: 18px;
-      font-size: 22px;
-      font-weight: bold;
-      background: #444;
-      color: white;
-      border: 2px solid #777;
-      border-radius: 10px;
-      user-select: none;
-    }
-    button:active { background: #e63946; }
-  </style>
-</head>
-<body>
-
-  <div id="hud">
-    <span>Puntos: <span id="puntos">0</span></span>
-    <span>Récord: <span id="record">0</span></span>
-  </div>
-
-  <canvas id="pista" width="320" height="480"></canvas>
-
-  <div id="controles">
-    <button id="btnIzq">◀ IZQ</button>
-    <button id="btnDer">DER ▶</button>
-  </div>
-
-  <script>
-    const canvas = document.getElementById("pista");
-    const ctx = canvas.getContext("2d");
-    const puntosEl = document.getElementById("puntos");
-    const recordEl = document.getElementById("record");
-
-    let puntos = 0;
-    let record = 0;
-    let velocidad = 4;
-    let lineaY = 0;
-    let juegoActivo = true;
-
-    const jugador = { x: 140, y: 390, ancho: 40, alto: 70, vel: 6 };
-    let enemigos = new Array();
-    let teclas = { izq: false, der: false };
-
-    // Controles de teclado (Chromebook)
-    document.addEventListener("keydown", e => {
-      if (e.key === "ArrowLeft" || e.key === "a") teclas.izq = true;
-      if (e.key === "ArrowRight" || e.key === "d") teclas.der = true;
-      if (!juegoActivo && e.key === " ") reiniciar();
-    });
-    document.addEventListener("keyup", e => {
-      if (e.key === "ArrowLeft" || e.key === "a") teclas.izq = false;
-      if (e.key === "ArrowRight" || e.key === "d") teclas.der = false;
-    });
-
-    // Controles táctiles (Celular Honor)
-    const btnIzq = document.getElementById("btnIzq");
-    const btnDer = document.getElementById("btnDer");
-
-    btnIzq.addEventListener("touchstart", e => { e.preventDefault(); teclas.izq = true; });
-    btnIzq.addEventListener("touchend", () => teclas.izq = false);
-    btnIzq.addEventListener("mousedown", () => teclas.izq = true);
-    btnIzq.addEventListener("mouseup", () => teclas.izq = false);
-
-    btnDer.addEventListener("touchstart", e => { e.preventDefault(); teclas.der = true; });
-    btnDer.addEventListener("touchend", () => teclas.der = false);
-    btnDer.addEventListener("mousedown", () => teclas.der = true);
-    btnDer.addEventListener("mouseup", () => teclas.der = false);
-
-    canvas.addEventListener("click", () => { if (!juegoActivo) reiniciar(); });
-
-    function dibujarAuto(x, y, ancho, alto, color) {
-      // Carrocería
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y, ancho, alto);
-      // Parabrisas
-      ctx.fillStyle = "#111";
-      ctx.fillRect(x + 6, y + 14, ancho - 12, 16);
-      // Llantas
-      ctx.fillStyle = "#000";
-      ctx.fillRect(x - 4, y + 10, 4, 14);
-      ctx.fillRect(x + ancho, y + 10, 4, 14);
-      ctx.fillRect(x - 4, y + alto - 24, 4, 14);
-      ctx.fillRect(x + ancho, y + alto - 24, 4, 14);
-    }
-
-    function crearEnemigo() {
-      const carriles = new Array(35, 140, 245);
-      const carril = carriles[Math.floor(Math.random() * carriles.length)];
-      const colores = new Array("#3a86ff", "#ffbe0b", "#8338ec", "#06d6a0");
-      const color = colores[Math.floor(Math.random() * colores.length)];
-      enemigos.push({ x: carril, y: -80, ancho: 40, alto: 70, color });
-    }
-
-    function reiniciar() {
-      puntos = 0;
-      velocidad = 4;
-      enemigos = new Array();
-      jugador.x = 140;
-      juegoActivo = true;
-      puntosEl.textContent = puntos;
-      bucle();
-    }
-
-    let contadorFrames = 0;
-
-    function bucle() {
-      if (!juegoActivo) {
-        ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = "#fff";
-        ctx.font = "bold 28px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("¡CHOCASTE!", canvas.width / 2, 210);
-        ctx.font = "16px sans-serif";
-        ctx.fillText("Toca la pista o presiona Espacio", canvas.width / 2, 250);
-        return;
-      }
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Líneas de la carretera
-      lineaY += velocidad;
-      if (lineaY >= 40) lineaY = 0;
-      ctx.fillStyle = "#ccc";
-      for (let y = lineaY - 40; y < canvas.height; y += 40) {
-        ctx.fillRect(106, y, 6, 22);
-        ctx.fillRect(208, y, 6, 22);
-      }
-
-      // Mover jugador
-      if (teclas.izq && jugador.x > 10) jugador.x -= jugador.vel;
-      if (teclas.der && jugador.x < canvas.width - jugador.ancho - 10) jugador.x += jugador.vel;
-
-      dibujarAuto(jugador.x, jugador.y, jugador.ancho, jugador.alto, "#e63946");
-
-      // Generar enemigos
-      contadorFrames++;
-      if (contadorFrames % Math.max(35, Math.floor(90 - velocidad * 4)) === 0) {
-        crearEnemigo();
-      }
-
-      // Mover y dibujar enemigos
-      for (let i = enemigos.length - 1; i >= 0; i--) {
-        let e = enemigos[i];
-        e.y += velocidad;
-        dibujarAuto(e.x, e.y, e.ancho, e.alto, e.color);
-
-        // Detectar choque
-        if (
-          jugador.x < e.x + e.ancho &&
-          jugador.x + jugador.ancho > e.x &&
-          jugador.y < e.y + e.alto &&
-          jugador.y + jugador.alto > e.y
-        ) {
-          juegoActivo = false;
-          if (puntos > record) {
-            record = puntos;
-            recordEl.textContent = record;
-          }
-        }
-
-        // Sumar puntos al esquivar
-        if (e.y > canvas.height) {
-          enemigos.splice(i, 1);
-          puntos++;
-          puntosEl.textContent = puntos;
-          if (puntos % 5 === 0) velocidad += 0.4;
-        }
-      }
-
-      requestAnimationFrame(bucle);
-    }
-
-    bucle();
-  </script>
- <p style="margin-top: 12px; font-size: 13px; color: #aaa;">Creado por: Jesus Reyes - 2026</p>
-</body>
-</html>
-
+<!-- Carrera Turbo v2.0 | Autor: Jesus M. Reyes | 2026 -->
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Carrera Turbo v2.0</title><style>*{box-sizing:border-box;margin:0;padding:0}body{background:#121212;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;overflow:hidden;touch-action:none}#hud{width:320px;display:flex;justify-content:space-between;padding:6px 5px;font-size:15px;font-weight:bold}#bCont{width:320px;height:10px;background:#333;border-radius:5px;margin-bottom:6px;overflow:hidden}#bNit{height:100%;width:0%;background:#ff9f1c;transition:width .1s}#box{position:relative;width:320px;height:450px}canvas{background:#383838;border-left:6px solid #fff;border-right:6px solid #fff;display:block}#meta{display:none;position:absolute;top:0;left:0;width:320px;height:450px;background:rgba(15,15,25,.92);flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:15px;border-left:6px solid #ffd166;border-right:6px solid #ffd166}.cols{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0}.cBtn{padding:10px;font-size:13px;font-weight:bold;border:2px solid #fff;border-radius:8px;color:#fff}#seg{padding:12px 22px;font-size:15px;font-weight:bold;background:#06d6a0;color:#111;border:none;border-radius:8px}#ctrls{display:flex;width:320px;gap:8px;margin-top:10px}.btn{flex:1;padding:16px 8px;font-size:18px;font-weight:bold;background:#333;color:#fff;border:2px solid #666;border-radius:10px;user-select:none}.btn:active{background:#e63946}#tBtn{background:#4a3000;border-color:#ff9f1c;color:#ffbf69}#tBtn.ok{background:#ff9f1c;color:#111;box-shadow:0 0 12px #ff9f1c}</style></head><body>
+<div id="hud"><span>Pts: <span id="pts">0</span></span><span id="et" style="color:#06d6a0;font-size:12px">META 1 • DÍA</span><span>Récord: <span id="rec">0</span></span></div>
+<div id="bCont"><div id="bNit"></div></div>
+<div id="box"><canvas id="c" width="320" height="450"></canvas><div id="meta"><h2 style="color:#ffd166">🏁 ¡META CRUZADA!</h2><p style="font-size:14px;margin-top:6px">+15 puntos extra. Elige color:</p><div class="cols"><button class="cBtn" style="background:#e63946" onclick="col('#e63946')">Rojo</button><button class="cBtn" style="background:#3a86ff" onclick="col('#3a86ff')">Azul</button><button class="cBtn" style="background:#06d6a0;color:#111" onclick="col('#06d6a0')">Verde</button><button class="cBtn" style="background:#ffbe0b;color:#111" onclick="col('#ffbe0b')">Dorado</button><button class="cBtn" style="background:#8338ec" onclick="col('#8338ec')">Morado</button></div><button id="seg" onclick="seguir()">SEGUIR ▶</button></div></div>
+<div id="ctrls"><button class="btn" id="bI">◀ IZQ</button><button class="btn" id="tBtn">🔥 TURBO</button><button class="btn" id="bD">DER ▶</button></div>
+<p style="margin-top:10px;font-size:12px;color:#aaa">Carrera Turbo v2.0 • Creado por: Jesus M. Reyes - 2026</p>
+<script>
+const c=document.getElementById("c"),x=c.getContext("2d"),pE=document.getElementById("pts"),rE=document.getElementById("rec"),eE=document.getElementById("et"),bN=document.getElementById("bNit"),tB=document.getElementById("tBtn"),mP=document.getElementById("meta"),ac=new(window.AudioContext||window.webkitAudioContext)();
+function snd(t){if(ac.state==="suspended")ac.resume();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.connect(g);g.connect(ac.destination);if(t==="m"){o.type="sine";o.frequency.setValueAtTime(600,n);o.frequency.exponentialRampToValueAtTime(1100,n+.12);g.gain.setValueAtTime(.15,n);g.gain.exponentialRampToValueAtTime(.01,n+.12);o.start(n);o.stop(n+.12)}else if(t==="t"){o.type="sawtooth";o.frequency.setValueAtTime(150,n);o.frequency.exponentialRampToValueAtTime(520,n+.4);g.gain.setValueAtTime(.15,n);g.gain.exponentialRampToValueAtTime(.01,n+.4);o.start(n);o.stop(n+.4)}else if(t==="w"){o.type="triangle";o.frequency.setValueAtTime(440,n);o.frequency.setValueAtTime(659,n+.15);o.frequency.setValueAtTime(880,n+.3);g.gain.setValueAtTime(.2,n);g.gain.exponentialRampToValueAtTime(.01,n+.5);o.start(n);o.stop(n+.5)}else{o.type="square";o.frequency.setValueAtTime(140,n);o.frequency.exponentialRampToValueAtTime(35,n+.35);g.gain.setValueAtTime(.25,n);g.gain.exponentialRampToValueAtTime(.01,n+.35);o.start(n);o.stop(n+.35)}}
+let pts=0,rec=0,vB=4.2,lY=0,on=1,enM=0,nit=0,trb=0,tT=0,niv=1,mPts=40,mOb=null,fr=0,j={x:140,y:360,w:40,h:70,v:6.5,c:"#e63946"},en=new Array(),mo=new Array(),k={i:0,d:0};
+function col(v){j.c=v;snd("m")}
+function seguir(){mP.style.display="none";enM=0;en=new Array();mo=new Array();mOb=null;niv++;mPts=pts+40;vB+=.5;amb();loop()}
+function actT(){if(on&&!enM&&nit>=100&&!trb){trb=1;tT=240;nit=0;tB.classList.remove("ok");snd("t")}}
+document.onkeydown=e=>{if(e.key==="ArrowLeft"||e.key==="a")k.i=1;if(e.key==="ArrowRight"||e.key==="d")k.d=1;if(e.key==="ArrowUp"||e.key==="w"||e.key==="Shift")actT();if(!on&&e.key===" ")rst()};
+document.onkeyup=e=>{if(e.key==="ArrowLeft"||e.key==="a")k.i=0;if(e.key==="ArrowRight"||e.key==="d")k.d=0};
+const bI=document.getElementById("bI"),bD=document.getElementById("bD");
+bI.ontouchstart=e=>{e.preventDefault();k.i=1};bI.ontouchend=()=>k.i=0;bI.onmousedown=()=>k.i=1;bI.onmouseup=()=>k.i=0;
+bD.ontouchstart=e=>{e.preventDefault();k.d=1};bD.ontouchend=()=>k.d=0;bD.onmousedown=()=>k.d=1;bD.onmouseup=()=>k.d=0;
+tB.ontouchstart=e=>{e.preventDefault();actT()};tB.onclick=actT;c.onclick=()=>{if(!on)rst()};
+function sNit(v){if(trb)return;nit=Math.min(100,nit+v);bN.style.width=nit+"%";if(nit>=100)tB.classList.add("ok")}
+function amb(){const v=niv%3;if(v===1){c.style.background="#383838";eE.textContent="META "+niv+" • DÍA";eE.style.color="#06d6a0"}else if(v===2){c.style.background="#3d2638";eE.textContent="META "+niv+" • TARDE";eE.style.color="#ff9f1c"}else{c.style.background="#161b29";eE.textContent="META "+niv+" • NOCHE";eE.style.color="#4cc9f0"}}
+function sPts(v){pts+=v;pE.textContent=pts;if(pts>rec){rec=pts;rE.textContent=rec}if(pts>=mPts&&mOb===null)mOb={y:-50}}
+function rst(){pts=0;vB=4.2;niv=1;mPts=40;mOb=null;enM=0;mP.style.display="none";en=new Array();mo=new Array();j.x=140;nit=0;trb=0;bN.style.width="0%";tB.classList.remove("ok");on=1;pE.textContent=0;amb();loop()}
+function auto(ax,ay,w,h,cl,jg){if(jg&&trb){x.fillStyle="rgba(255,159,28,.45)";x.fillRect(ax-6,ay-6,w+12,h+12);x.fillStyle="#ffbe0b";x.fillRect(ax+10,ay+h,20,14+Math.random()*10)}x.fillStyle=cl;x.fillRect(ax,ay,w,h);if(jg){x.fillStyle="#fff";x.fillRect(ax+17,ay,6,h)}x.fillStyle="#111";x.fillRect(ax+6,ay+14,w-12,16);x.fillStyle="#000";x.fillRect(ax-4,ay+10,4,14);x.fillRect(ax+w,ay+10,4,14);x.fillRect(ax-4,ay+h-24,4,14);x.fillRect(ax+w,ay+h-24,4,14)}
+function loop(){if(enM)return;if(!on){x.fillStyle="rgba(0,0,0,.78)";x.fillRect(0,0,320,450);x.fillStyle="#fff";x.font="bold 26px sans-serif";x.textAlign="center";x.fillText("¡CHOCASTE!",160,195);x.font="17px sans-serif";x.fillStyle="#ffbe0b";x.fillText("Puntos: "+pts,160,230);x.fillStyle="#ccc";x.font="14px sans-serif";x.fillText("Toca la pista o Espacio",160,260);return}x.clearRect(0,0,320,450);let vA=trb?vB*1.65:vB;if(trb){tT--;bN.style.width=Math.floor(tT/2.4)+"%";if(tT<=0){trb=0;bN.style.width="0%"}}lY+=vA;if(lY>=40)lY=0;x.fillStyle="#ccc";for(let y=lY-40;y<450;y+=40){x.fillRect(106,y,6,22);x.fillRect(208,y,6,22)}if(mOb!==null){mOb.y+=vA;for(let f=0;f<2;f++)for(let col=0;col<16;col++){x.fillStyle=(f+col)%2===0?"#fff":"#111";x.fillRect(col*20,mOb.y+f*20,20,20)}if(mOb.y+30>=j.y){enM=1;trb=0;sPts(15);snd("w");mP.style.display="flex";return}}if(k.i&&j.x>10)j.x-=j.v;if(k.d&&j.x<270)j.x+=j.v;auto(j.x,j.y,40,70,j.c,1);fr++;if(mOb===null){const cr=new Array(35,140,245),cl=new Array("#3a86ff","#ffbe0b","#8338ec","#06d6a0");if(fr%Math.max(32,Math.floor(85-vB*4))===0)en.push({x:cr[Math.floor(Math.random()*3)],y:-80,c:cl[Math.floor(Math.random()*4)]});if(fr%110===0)mo.push({x:cr[Math.floor(Math.random()*3)]+20,y:-30})}for(let i=mo.length-1;i>=0;i--){let m=mo[i];m.y+=vA;x.beginPath();x.arc(m.x,m.y,12,0,Math.PI*2);x.fillStyle="#ffd166";x.fill();if(j.x<m.x+12&&j.x+40>m.x-12&&j.y<m.y+12&&j.y+70>m.y-12){mo.splice(i,1);sPts(5);sNit(35);snd("m");continue}if(m.y>470)mo.splice(i,1)}for(let i=en.length-1;i>=0;i--){let e=en[i];e.y+=vA;auto(e.x,e.y,40,70,e.c,0);if(j.x<e.x+40&&j.x+40>e.x&&j.y<e.y+70&&j.y+70>e.y){if(trb){en.splice(i,1);sPts(2);snd("m");continue}else{on=0;snd("c")}}if(e.y>450){en.splice(i,1);sPts(1);sNit(15);if(pts%8===0)vB+=.25}}requestAnimationFrame(loop)}loop();
+</script></body></html>
