@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<!-- Juego: Carrera Turbo | Creado por: Jesus Reye | Diciembre 2026 -->
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Carrera Turbo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #1a1a1a;
+      color: white;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #hud {
+      width: 320px;
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 5px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+    canvas {
+      background: #333;
+      border-left: 6px solid #fff;
+      border-right: 6px solid #fff;
+      display: block;
+    }
+    #controles {
+      display: flex;
+      width: 320px;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    button {
+      flex: 1;
+      padding: 18px;
+      font-size: 22px;
+      font-weight: bold;
+      background: #444;
+      color: white;
+      border: 2px solid #777;
+      border-radius: 10px;
+      user-select: none;
+    }
+    button:active { background: #e63946; }
+  </style>
+</head>
+<body>
+
+  <div id="hud">
+    <span>Puntos: <span id="puntos">0</span></span>
+    <span>Récord: <span id="record">0</span></span>
+  </div>
+
+  <canvas id="pista" width="320" height="480"></canvas>
+
+  <div id="controles">
+    <button id="btnIzq">◀ IZQ</button>
+    <button id="btnDer">DER ▶</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("pista");
+    const ctx = canvas.getContext("2d");
+    const puntosEl = document.getElementById("puntos");
+    const recordEl = document.getElementById("record");
+
+    let puntos = 0;
+    let record = 0;
+    let velocidad = 4;
+    let lineaY = 0;
+    let juegoActivo = true;
+
+    const jugador = { x: 140, y: 390, ancho: 40, alto: 70, vel: 6 };
+    let enemigos = new Array();
+    let teclas = { izq: false, der: false };
+
+    // Controles de teclado (Chromebook)
+    document.addEventListener("keydown", e => {
+      if (e.key === "ArrowLeft" || e.key === "a") teclas.izq = true;
+      if (e.key === "ArrowRight" || e.key === "d") teclas.der = true;
+      if (!juegoActivo && e.key === " ") reiniciar();
+    });
+    document.addEventListener("keyup", e => {
+      if (e.key === "ArrowLeft" || e.key === "a") teclas.izq = false;
+      if (e.key === "ArrowRight" || e.key === "d") teclas.der = false;
+    });
+
+    // Controles táctiles (Celular Honor)
+    const btnIzq = document.getElementById("btnIzq");
+    const btnDer = document.getElementById("btnDer");
+
+    btnIzq.addEventListener("touchstart", e => { e.preventDefault(); teclas.izq = true; });
+    btnIzq.addEventListener("touchend", () => teclas.izq = false);
+    btnIzq.addEventListener("mousedown", () => teclas.izq = true);
+    btnIzq.addEventListener("mouseup", () => teclas.izq = false);
+
+    btnDer.addEventListener("touchstart", e => { e.preventDefault(); teclas.der = true; });
+    btnDer.addEventListener("touchend", () => teclas.der = false);
+    btnDer.addEventListener("mousedown", () => teclas.der = true);
+    btnDer.addEventListener("mouseup", () => teclas.der = false);
+
+    canvas.addEventListener("click", () => { if (!juegoActivo) reiniciar(); });
+
+    function dibujarAuto(x, y, ancho, alto, color) {
+      // Carrocería
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, ancho, alto);
+      // Parabrisas
+      ctx.fillStyle = "#111";
+      ctx.fillRect(x + 6, y + 14, ancho - 12, 16);
+      // Llantas
+      ctx.fillStyle = "#000";
+      ctx.fillRect(x - 4, y + 10, 4, 14);
+      ctx.fillRect(x + ancho, y + 10, 4, 14);
+      ctx.fillRect(x - 4, y + alto - 24, 4, 14);
+      ctx.fillRect(x + ancho, y + alto - 24, 4, 14);
+    }
+
+    function crearEnemigo() {
+      const carriles = new Array(35, 140, 245);
+      const carril = carriles[Math.floor(Math.random() * carriles.length)];
+      const colores = new Array("#3a86ff", "#ffbe0b", "#8338ec", "#06d6a0");
+      const color = colores[Math.floor(Math.random() * colores.length)];
+      enemigos.push({ x: carril, y: -80, ancho: 40, alto: 70, color });
+    }
+
+    function reiniciar() {
+      puntos = 0;
+      velocidad = 4;
+      enemigos = new Array();
+      jugador.x = 140;
+      juegoActivo = true;
+      puntosEl.textContent = puntos;
+      bucle();
+    }
+
+    let contadorFrames = 0;
+
+    function bucle() {
+      if (!juegoActivo) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 28px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("¡CHOCASTE!", canvas.width / 2, 210);
+        ctx.font = "16px sans-serif";
+        ctx.fillText("Toca la pista o presiona Espacio", canvas.width / 2, 250);
+        return;
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Líneas de la carretera
+      lineaY += velocidad;
+      if (lineaY >= 40) lineaY = 0;
+      ctx.fillStyle = "#ccc";
+      for (let y = lineaY - 40; y < canvas.height; y += 40) {
+        ctx.fillRect(106, y, 6, 22);
+        ctx.fillRect(208, y, 6, 22);
+      }
+
+      // Mover jugador
+      if (teclas.izq && jugador.x > 10) jugador.x -= jugador.vel;
+      if (teclas.der && jugador.x < canvas.width - jugador.ancho - 10) jugador.x += jugador.vel;
+
+      dibujarAuto(jugador.x, jugador.y, jugador.ancho, jugador.alto, "#e63946");
+
+      // Generar enemigos
+      contadorFrames++;
+      if (contadorFrames % Math.max(35, Math.floor(90 - velocidad * 4)) === 0) {
+        crearEnemigo();
+      }
+
+      // Mover y dibujar enemigos
+      for (let i = enemigos.length - 1; i >= 0; i--) {
+        let e = enemigos[i];
+        e.y += velocidad;
+        dibujarAuto(e.x, e.y, e.ancho, e.alto, e.color);
+
+        // Detectar choque
+        if (
+          jugador.x < e.x + e.ancho &&
+          jugador.x + jugador.ancho > e.x &&
+          jugador.y < e.y + e.alto &&
+          jugador.y + jugador.alto > e.y
+        ) {
+          juegoActivo = false;
+          if (puntos > record) {
+            record = puntos;
+            recordEl.textContent = record;
+          }
+        }
+
+        // Sumar puntos al esquivar
+        if (e.y > canvas.height) {
+          enemigos.splice(i, 1);
+          puntos++;
+          puntosEl.textContent = puntos;
+          if (puntos % 5 === 0) velocidad += 0.4;
+        }
+      }
+
+      requestAnimationFrame(bucle);
+    }
+
+    bucle();
+  </script>
+ <p style="margin-top: 12px; font-size: 13px; color: #aaa;">Creado por: Jesus Reyes - 2026</p>
+</body>
+</html>
+
